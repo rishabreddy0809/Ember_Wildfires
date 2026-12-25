@@ -1,0 +1,7 @@
+Part 3 label counts, version 1 (before label fixes)
+Label rule v1: label = 1 if the detection's point is inside a FRAP perimeter of the same YEAR_, else 0.
+No buffer, fire dates not used.
+Saved 2026-11-29 from the notebook's saved Part 3 step 11 output.
+
+train_2020: real fire = 248,005   false alarm = 25,196   total = 273,201
+test_2021: real fire = 211,710   false alarm = 22,776   total = 234,486

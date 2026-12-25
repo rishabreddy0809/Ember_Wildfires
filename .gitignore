@@ -11,3 +11,7 @@ build/
 # Vercel and local env files (may contain tokens)
 .vercel/
 .env*
+
+# Science fair experiment (venv and downloaded data stay local)
+experiment/.venv/
+experiment/data/

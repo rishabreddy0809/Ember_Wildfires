@@ -1,0 +1,8 @@
+month,rows,true_positives,false_positives,false_negatives,precision_pct,recall_pct
+June,3710,2433,1277,0,65.58,100.0
+July,28552,27243,1309,0,95.42,100.0
+August,130503,129102,1401,0,98.93,100.0
+September,60857,59288,1569,0,97.42,100.0
+October,8567,6671,1896,0,77.87,100.0
+November,2297,27,2270,0,1.18,100.0
+Overall,234486,224764,9722,0,95.85,100.0
