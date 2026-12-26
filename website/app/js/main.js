@@ -16,7 +16,7 @@ const CAPTIONS = {
   both: 'Every detection from both sensors, exactly as FIRMS reported it.',
   modis: 'MODIS only: Terra and Aqua, 1 km pixels.',
   viirs: 'VIIRS only: 375 m pixels, about seven times finer than MODIS.',
-  wildfire: `Only what Ember's model scores at ${Math.round(THRESHOLD * 100)}% or more as a real wildfire, not a farm burn, industrial heat or a false alarm. Trained on California, so treat it as a guide elsewhere.`,
+  wildfire: `Only what Ember's live random forest scores at ${Math.round(THRESHOLD * 100)}% or more as a real wildfire, not a farm burn, industrial heat or a false alarm. Trained on California, so treat it as a guide elsewhere.`,
 };
 const ACTIVITY = {
   intense: { label: 'Intense', icon: '<svg viewBox="0 0 16 16"><path d="M8.2 1.6c.3 2-1 3-1.9 4.1C5.3 6.9 4.5 8 4.5 9.7A3.6 3.6 0 0 0 8 13.4a3.6 3.6 0 0 0 3.5-3.7c0-1.3-.6-2.3-1.2-3 .1 1-.3 1.8-1 2.1.4-2.6-.5-5.4-1.1-7.2z"/></svg>' },
@@ -206,7 +206,7 @@ function fireView(i) {
     <div class="prob ${p >= THRESHOLD ? 'wild' : ''}">
       <div class="bar"><span style="width:${Math.round(p * 100)}%"></span><i style="left:${THRESHOLD * 100}%"></i></div>
       <p>Wildfire probability: <b>${Math.round(p * 100)}%</b>, ${p >= THRESHOLD ? 'above' : 'below'} the ${Math.round(THRESHOLD * 100)}% cut.</p>
-      <small>Not wildfire usually means a farm or prescribed burn, an industrial heat source, or a false alarm. The model was trained on California, so treat it as a guide elsewhere.</small>
+      <small>Not wildfire usually means a farm or prescribed burn, an industrial heat source, or a false alarm. This score comes from a different random forest than the science fair experiment. It was trained on California, so treat it as a guide elsewhere.</small>
     </div>` : ''}
     <h3>As reported</h3>
     <dl class="rows">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>

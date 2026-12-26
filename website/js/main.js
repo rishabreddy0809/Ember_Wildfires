@@ -1,7 +1,8 @@
 // main.js: starts everything. Navigation, the opening counter, scroll animations,
-// the Random Forest demo, and the 3D scenes (each in its own file).
+// the DBSCAN and random forest demos, and the 3D scenes (most in their own file).
 
 import { hasWebGL, reduceMotion } from './lib.js';
+import { initDbscan } from './dbscan.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -12,11 +13,11 @@ const fmt = (n) => n.toLocaleString('en-US');
 {
   const nav = $('#nav'), toggle = $('.nav-toggle'), links = $('#nav-links');
   const story = $('#story');
-  const onScroll = () => nav.classList.toggle('solid', scrollY > story.offsetTop + story.offsetHeight - 60);
+  const onScroll = () => nav.classList.toggle('solid', scrollY > story.offsetTop + story.offsetHeight - innerHeight + 20);
   addEventListener('scroll', onScroll, { passive: true }); onScroll();
   toggle.addEventListener('click', () => { const o = links.classList.toggle('open'); toggle.setAttribute('aria-expanded', o); });
   $$('a', links).forEach((a) => a.addEventListener('click', () => { links.classList.remove('open'); toggle.setAttribute('aria-expanded', 'false'); }));
-  const map = new Map($$('a:not(.nav-cta)', links).map((a) => [a.getAttribute('href').slice(1), a]));
+  const map = new Map($$('a[href^="#"]', links).map((a) => [a.getAttribute('href').slice(1), a]));
   const spy = new IntersectionObserver((es) => es.forEach((e) => {
     if (e.isIntersecting && map.has(e.target.id)) { map.forEach((a) => a.classList.remove('active')); map.get(e.target.id).classList.add('active'); }
   }), { rootMargin: '-45% 0px -50% 0px' });
@@ -47,6 +48,12 @@ function countUp(el, to, { decimals = to % 1 ? 2 : 0, suffix = '', ms = 1600 } =
   }), { threshold: 0.15 });
   $$('.reveal').forEach((el, i) => { el.style.transitionDelay = `${(i % 3) * 80}ms`; io.observe(el); });
 }
+
+/* ---------- DBSCAN demo (2D, works without WebGL) ---------- */
+if ($('#db-canvas')) initDbscan({
+  canvas: $('#db-canvas'), eps: $('#db-eps'), min: $('#db-min'), epsOut: $('#db-eps-out'), minOut: $('#db-min-out'),
+  read: $('#db-read'), reset: $('#db-reset'), fresh: $('#db-new'),
+});
 
 /* ---------- Random Forest demo (HTML, no 3D) ---------- */
 {
