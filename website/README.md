@@ -4,7 +4,7 @@ The site for **Ember**, a science fair project that compares two ways to sort re
 alarms in combined MODIS and VIIRS data: DBSCAN and a random forest. It's built with HTML, CSS, JavaScript and three.js (stored in `vendor/`), and needs no build step.
 
 It has three parts:
-- **The landing page** (`index.html`), described below.
+- **The homepage** (`index.html`), described below.
 - **The Space Apps page** (`space-apps.html`): the earlier version of the site, with the harmonized 2024-2025
   fire record, the Park Fire case study and the fire calendar.
 - **The web app** (`app/`, opened by the "Live globe" button). It's a browser version of the Mac
@@ -13,9 +13,9 @@ It has three parts:
   files (no key needed), scores every detection, and sends the result packed small. Vercel's CDN
   keeps each answer for 30 minutes, so NASA is asked at most twice an hour.
 
-The landing page has three acts: the hook (a counter runs up while the day's fires switch on across the
-planet), the explanation (a scroll story on the globe, then the problem and the two methods), and the
-results and demo (scores on the 2021 season, pictures of the Mac app and a map of raw detections).
+The homepage is one long scroll. It opens on the whole Earth, flies down to California, plays the real 2021
+season, shows which detections DBSCAN removed, and dives to the Dixie Fire. After that come the two sensors, the
+two methods (with a DBSCAN demo to try), the results, all 137 fires, the Mac app and common questions.
 
 ## Preview on your Mac
 The 3D globe loads its data with `fetch`, so open the site through a local server, not by double-clicking:
@@ -31,22 +31,32 @@ connection when the page asks for many files at once. Real hosts (Vercel, GitHub
 ## Keeping it fast
 - The globe's data is packed by `tools/pack.py` (about 70% smaller) and unpacked in `js/lib.js`.
   To replace the data, write a new `.bin` in the format described in that script and run it.
-- `index.html` preloads everything the opening globe needs, so it downloads in parallel.
-- The app screenshot comes in two sizes; phones and normal screens get the small one.
+- Animations only run while their section is near the screen (`js/home/scroll.js`).
+- The three app pictures are WebP and get unpacked before you reach them.
 
 ## What's in here
 | Path | What it is |
 |---|---|
 | `index.html` | The science fair page |
 | `space-apps.html` | The earlier Space Apps page |
-| `css/style.css` | Colors, fonts, layout |
-| `js/globe.js` | The 3D Earth with real FIRMS detections: the opening "ignition" and the scroll story |
+| `css/home.css` | Colors, fonts and layout for `index.html` |
+| `js/home/main.js` | Starts the homepage: navigation, things rising into place, the app section |
+| `js/home/scroll.js` | Turns scrolling into smooth 0-to-1 progress values |
+| `js/home/story.js` | The opening 3D story: Earth, California, the 2021 season, the Dixie Fire |
+| `js/home/season.js` | Loads the 2021 season for the other files |
+| `js/home/ground.js` | Shared helpers for the flat maps |
+| `js/home/sensors.js` | MODIS and VIIRS views of the Dixie Fire, with a line to drag |
+| `js/home/dbscan.js` | The DBSCAN lesson and demo, on 546 detections around Yosemite |
+| `js/home/forest.js` | One decision tree, then 100 voting (made-up example) |
+| `js/home/fires.js` | The burned shape of each of the 137 fires |
+| `data/season/` | All 234,486 detections from June to November 2021 with their labels and DBSCAN's answer, plus fire outlines and terrain (from `tools/export_season.py`) |
+| `img/app-raw.webp`, `img/app-dbscan.webp`, `img/app-spot.webp` | The California Mac app |
+| `css/style.css` | Colors, fonts and layout for `space-apps.html` |
+| `js/globe.js` | The 3D Earth on `space-apps.html` |
 | `js/scan.js` | 3D satellite scan / pixel-size demo |
-| `js/dbscan.js` | DBSCAN teaching demo with made-up detections |
 | `js/appmock.js` | Map of one day of raw detections (by region, click to inspect) |
-| `js/main.js` | Navigation, the opening counter, random forest demo, starts the 3D scenes |
+| `js/main.js` | Starts `space-apps.html` |
 | `js/calendar.js` | Harmonized fire calendar: one square per day, click a day to map its fire cells |
-| `img/ember-season.jpg`, `img/ember-season-1200.jpg`, `img/ember-dixie.jpg` | The California Mac app, for `index.html` |
 | `img/ember-app.jpg`, `img/ember-app-1200.jpg` | The worldwide Mac app, for `space-apps.html` |
 | `data/fires.pack` | Every MODIS + NOAA-20 VIIRS detection from one 24-hour FIRMS global file (packed by `tools/pack.py`) |
 | `data/land.pack` | Dots on land for the globe (from Natural Earth, public domain) |
@@ -65,7 +75,7 @@ connection when the page asks for many files at once. Real hosts (Vercel, GitHub
 
 ## Updating the results
 On `index.html`, the 2021 scores are typed in by hand. When the random forest is final, update its numbers in
-both tables and remove "First run".
+the bar chart and both tables, and remove "first run". Comments marked ✏️ show where.
 
 On `space-apps.html`, the Results section (`#results`) shows the harmonized MODIS + VIIRS record. Its charts and data are generated:
 ```

@@ -2,505 +2,242 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Ember: Finding the real wildfires in NASA satellite data</title>
-  <meta name="description" content="In one day, NASA satellites flag over 100,000 hot spots on Earth. Ember is a science fair project that tests two ways to tell real California wildfires from false alarms: DBSCAN clustering and a random forest.">
-  <meta property="og:title" content="Ember: Finding the real wildfires in NASA satellite data">
-  <meta property="og:description" content="136,676 satellite hot spots in a single day. Which ones are real wildfires? Ember tests DBSCAN and a random forest on NASA FIRMS data to find out.">
-  <meta name="theme-color" content="#06070a">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Ember: Which fires are real?</title>
+  <meta name="description" content="A science fair project that tests two ways to tell real California wildfires from false alarms in NASA satellite data: DBSCAN clustering and a random forest.">
+  <meta property="og:title" content="Ember: Which fires are real?">
+  <meta property="og:description" content="Two ways to find the false alarms in 234,486 NASA satellite detections.">
+  <meta name="theme-color" content="#000000">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..900&family=Schibsted+Grotesk:ital,wght@0,400..900;1,400..700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css">
-  <!-- Start everything the opening globe needs at once, instead of discovering it one file at a time -->
-  <link rel="modulepreload" href="js/main.js">
-  <link rel="modulepreload" href="js/lib.js">
-  <link rel="modulepreload" href="js/globe.js">
+  <link rel="stylesheet" href="css/home.css">
+  <link rel="modulepreload" href="js/home/main.js">
+  <link rel="modulepreload" href="js/home/story.js">
   <link rel="modulepreload" href="vendor/three/three.module.min.js">
-  <link rel="modulepreload" href="vendor/three/addons/postprocessing/EffectComposer.js">
-  <link rel="modulepreload" href="vendor/three/addons/postprocessing/RenderPass.js">
-  <link rel="modulepreload" href="vendor/three/addons/postprocessing/UnrealBloomPass.js">
-  <link rel="modulepreload" href="vendor/three/addons/postprocessing/OutputPass.js">
   <link rel="preload" href="data/fires.pack" as="fetch" crossorigin>
-  <link rel="preload" href="data/land.pack" as="fetch" crossorigin>
-  <!-- three.js is stored in vendor/ so the site doesn't depend on another server -->
-  <script type="importmap">
-    { "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
-  </script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js" } }</script>
 </head>
-<body class="loading story-start">
+<body>
+<a class="skip" href="#results">Skip to the results</a>
 
-<a class="skip" href="#problem">Skip to content</a>
-
-<div class="loader" id="loader" aria-hidden="true">
-  <div class="loader-mark"><span></span></div>
-  <p>Downloading one day of fire detections from orbit…</p>
-</div>
-
-<!-- ============ NAVIGATION ============ -->
 <header class="nav" id="nav">
-  <a class="brand" href="#top"><img src="favicon.svg" alt="" width="22" height="22">Ember</a>
-  <nav id="nav-links">
-    <a href="#problem">Problem</a>
-    <a href="#how">How it works</a>
+  <a class="brand" href="#top">Ember</a>
+  <nav aria-label="Main">
+    <a href="#methods">Methods</a>
     <a href="#results">Results</a>
-    <a href="#demo">Demo</a>
-    <a href="#data">Data</a>
-    <a href="#team">Team</a>
+    <a href="#app">App</a>
+    <a href="#questions">Questions</a>
+    <a href="app/">Live globe</a>
   </nav>
-  <a class="nav-cta" href="app/">Live globe <span aria-hidden="true">→</span></a>
-  <button class="nav-toggle" aria-expanded="false" aria-controls="nav-links" aria-label="Open menu"><span></span><span></span></button>
 </header>
 
 <main id="top">
 
-<!-- =====================================================
-     ACT 1 + 2 · HOOK AND STORY
-     A 3D globe stays pinned while these panels scroll.
-     Each .step moves the camera (see js/globe.js).
-     ===================================================== -->
-<section class="story" id="story">
+<!-- ============ THE STORY: one camera move, from space to the Dixie Fire (js/home/story.js) ============
+     data-from and data-to say when each caption shows, from 0 (top) to 1 (end). -->
+<section class="story" id="story" data-theme="dark" aria-label="Scroll story">
   <div class="stage">
     <canvas id="globe" aria-hidden="true"></canvas>
-    <div class="stage-shade stage-shade-hero" aria-hidden="true"></div>
-    <div class="stage-shade stage-shade-side" aria-hidden="true"></div>
-    <div class="hud" aria-hidden="true">
-      <p class="hud-live"><i></i>Real NASA FIRMS data</p>
-      <div class="hud-row"><span><i class="g modis"></i>MODIS</span><b id="hud-modis">22,601</b></div>
-      <div class="hud-row"><span><i class="g viirs"></i>VIIRS</span><b id="hud-viirs">114,075</b></div>
-      <p class="hud-foot" id="hud-date">24-hour global detections</p>
+    <div class="shade" aria-hidden="true"></div>
+
+    <div class="beat hero" data-from="0" data-to="0.055">
+      <h1>Which fires are&nbsp;real?</h1>
+      <p>Satellites see heat, not fire. Ember tests two ways to find the false alarms.</p>
+      <a class="button" href="#results">See the results</a>
     </div>
-    <div class="progress" aria-hidden="true"><i id="story-progress"></i></div>
-    <p class="scroll-cue" id="scroll-cue" aria-hidden="true"><span>Scroll to fly in</span><i></i></p>
-  </div>
+    <div class="beat" data-from="0.085" data-to="0.185">
+      <h2>136,676 hot&nbsp;spots. In&nbsp;one&nbsp;day.</h2>
+      <p>Every point is a place where a satellite detected heat on November 7–8, 2026.</p>
+    </div>
+    <div class="beat" data-from="0.215" data-to="0.305">
+      <h2>Take one state. One&nbsp;fire&nbsp;season.</h2>
+      <p>California, June to November 2021.</p>
+    </div>
+    <div class="beat" data-from="0.32" data-to="0.535">
+      <h2>234,486 detections.</h2>
+      <p>Each one could be a wildfire. Or a farm burn, a factory, or hot ground.</p>
+    </div>
+    <div class="beat" data-from="0.55" data-to="0.622">
+      <h2><span class="blue">9,722</span> were false&nbsp;alarms.</h2>
+      <p>The blue ones don’t match any wildfire on CAL FIRE’s maps.</p>
+    </div>
+    <div class="beat" data-from="0.635" data-to="0.722">
+      <h2>DBSCAN removed 71%&nbsp;of&nbsp;them.</h2>
+      <p>It keeps detections that form groups and drops the ones on their own. It also lost 1,404 real detections, less than 1%.</p>
+    </div>
+    <div class="beat" data-from="0.785" data-to="0.98">
+      <h2>And it kept the&nbsp;big&nbsp;ones.</h2>
+      <p>The Dixie Fire burned 963,405 acres. DBSCAN kept more than 99% of its detections.</p>
+    </div>
 
-  <div class="steps-wrap">
-    <!-- The hook: a counter runs up while the fires switch on across the planet. -->
-    <article class="step step-hero" data-step="0">
-      <h1 class="hook" id="hook">
-        <span class="hook-pre">In one day, NASA satellites flagged</span>
-        <span class="hook-num" id="hook-num" data-total="136676">136,676</span>
-        <span class="hook-post">hot spots on Earth. <em>Which ones are real wildfires?</em></span>
-      </h1>
-      <p class="dek"><b>Ember</b> tests two ways to sort real wildfires from false alarms in NASA’s <span class="t-modis">MODIS</span> and <span class="t-viirs">VIIRS</span> data: DBSCAN clustering and a random forest.</p>
-      <div class="cta-row">
-        <a class="btn-cta" href="#results">See the results <span aria-hidden="true">→</span></a>
-        <a class="btn-ghost" href="#problem">Read the 30-second version</a>
-      </div>
-    </article>
-
-    <article class="step" data-step="1">
-      <p class="kicker">01 · The signal</p>
-      <h2>Every point on this globe is a <em class="hl hl-fire">real detection</em></h2>
-      <p>These are all <b id="s1-total">136,676</b> detections NASA’s FIRMS system recorded from MODIS and NOAA-20 VIIRS on <span id="s1-dates">Nov 7–8, 2026</span>. Most are in Africa, where seasonal burning is common.</p>
-      <p>Satellites don’t see flames. They spot <b>thermal anomalies</b>: pixels much hotter than the ground around them. Bigger points released more fire radiative power.</p>
-    </article>
-
-    <article class="step" data-step="2">
-      <p class="kicker">02 · Two sensors</p>
-      <h2><em class="hl hl-modis">MODIS</em> and <em class="hl hl-viirs">VIIRS</em> see the ground differently</h2>
-      <p><span class="t-modis">MODIS</span> rides on Terra and Aqua with pixels about 1&nbsp;km wide. <span class="t-viirs">VIIRS</span> rides on Suomi NPP, NOAA-20 and NOAA-21 with pixels about 375&nbsp;m wide <a class="cite" href="#ref-giglio">(Giglio et al., 2016;</a> <a class="cite" href="#ref-schroeder">Schroeder et al., 2014)</a>.</p>
-      <p>Each one catches fires the other misses, so Ember uses both. (Orbits drawn here are illustrations.)</p>
-    </article>
-
-    <article class="step" data-step="3">
-      <p class="kicker">03 · The mess</p>
-      <h2>One fire becomes <em class="hl hl-fire">many detections</em></h2>
-      <p>Zoom into California on the same day: <b id="s3-ca">133</b> detections. Put both sensors on one map and a single fire turns into a pile of overlapping points.</p>
-      <p>Near the edge of a scan, one MODIS pixel can cover about 9.67× the ground it covers straight below <a class="cite" href="#ref-giglio">(Giglio et al., 2016)</a> and overlap 1 to 115 VIIRS pixels <a class="cite" href="#ref-zheng">(Zheng et al., 2026)</a>.</p>
-    </article>
-
-    <article class="step" data-step="4">
-      <p class="kicker">04 · The question</p>
-      <h2>And some of them <em class="hl hl-fire">aren’t fires at all</em></h2>
-      <p>Hot bare ground, factories and sun glint all set off false alarms. Someone responding to a fire has to work out which points matter.</p>
-      <p>Ember tests two methods on that job, using two California fire seasons.</p>
-      <p><a class="btn-cta btn-sm" href="#problem">See how <span aria-hidden="true">↓</span></a></p>
-    </article>
+    <div class="hud" id="hud" aria-hidden="true">
+      <div class="hud-row"><b id="hud-date"></b><span><b id="hud-count"></b> <span id="hud-what"></span></span></div>
+      <div class="hud-bars" id="hud-bars"></div>
+    </div>
+    <div class="cue" id="cue" aria-hidden="true"><i></i></div>
   </div>
 </section>
 
-<!-- ============ ACT 2 · THE PROBLEM, IN SHORT ============ -->
-<section class="block" id="problem">
-  <div class="block-head">
-    <p class="kicker">The 30-second version</p>
-    <h2>Satellites see more fire than ever. Knowing which signals are real is the hard part.</h2>
-  </div>
-
-  <div class="brief">
-    <article class="brief-card reveal">
-      <p class="brief-tag">The problem</p>
-      <p>Two NASA sensor families report fires. Combining them catches more, but it also stacks up duplicates and false alarms.</p>
-    </article>
-    <article class="brief-card brief-main reveal">
-      <p class="brief-tag">The experiment</p>
-      <p>Give two methods the same detections. <b>DBSCAN</b> keeps the ones that form groups. A <b>random forest</b> learns from labeled examples. Then check both against CAL FIRE’s maps.</p>
-    </article>
-    <article class="brief-card reveal">
-      <p class="brief-tag">The data</p>
-      <p>NASA FIRMS archive detections for California, June to November 2020 and 2021: MODIS on Terra and Aqua, and VIIRS on Suomi NPP.</p>
-    </article>
-  </div>
-
-  <div class="stat-grid">
-    <article class="stat-card reveal">
-      <p class="stat-num"><span data-count="507687">0</span></p>
-      <p class="stat-label">California detections in the experiment, from two fire seasons</p>
-      <p class="stat-src">NASA FIRMS archive, 2020 and 2021</p>
-    </article>
-    <article class="stat-card reveal">
-      <p class="stat-num"><span data-count="54.44">0</span><small>%</small></p>
-      <p class="stat-label">of small fires (under 30 MW) caught, even with MODIS and VIIRS combined</p>
-      <p class="stat-src"><a class="cite" href="#ref-zheng">Zheng et al., 2026</a></p>
-    </article>
-    <article class="stat-card reveal">
-      <p class="stat-num"><span data-count="115">0</span><small>×</small></p>
-      <p class="stat-label">VIIRS pixels that a single stretched MODIS pixel can overlap</p>
-      <p class="stat-src"><a class="cite" href="#ref-zheng">Zheng et al., 2026</a></p>
-    </article>
-  </div>
-
-  <figure class="fig fig-bars card reveal" aria-labelledby="fig1">
-    <p class="card-title">Small-fire detection rate, North America</p>
-    <div class="bars">
-      <div class="bar" style="--v:26.76"><span class="bar-label">MODIS</span><span class="bar-track"><span class="bar-fill modis"></span></span><span class="bar-val">26.76%</span></div>
-      <div class="bar" style="--v:44.25"><span class="bar-label">VIIRS</span><span class="bar-track"><span class="bar-fill viirs"></span></span><span class="bar-val">44.25%</span></div>
-      <div class="bar" style="--v:54.44"><span class="bar-label">Combined</span><span class="bar-track"><span class="bar-fill both"></span></span><span class="bar-val">54.44%</span></div>
-      <div class="bar-axis"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div>
-    </div>
-    <figcaption id="fig1">Fires under 30 MW detected, compared with Landsat fire observations. Combining sensors helps, which is why Ember uses both. Published figures from <a class="cite" href="#ref-zheng">Zheng et al. (2026)</a>.</figcaption>
-  </figure>
+<section class="say" data-theme="dark">
+  <p class="light-up">A satellite can’t tell a wildfire from a farm burn. This project tests two ways to tell them apart, then checks both against CAL FIRE’s own maps.</p>
 </section>
 
-<!-- ============ ACT 2 · HOW IT WORKS ============ -->
-<section class="block" id="how">
-  <div class="block-head">
-    <p class="kicker">How it works</p>
-    <h2>From raw detections to a fair test.</h2>
-  </div>
-
-  <ol class="pipeline">
-    <li class="reveal"><span class="p-num">1</span><h3>Collect</h3><p>Download every MODIS and VIIRS detection in California for two fire seasons, 2020 and 2021.</p></li>
-    <li class="reveal"><span class="p-num">2</span><h3>Label</h3><p>Mark each one as real fire or false alarm using CAL FIRE’s mapped perimeters and fire dates.</p></li>
-    <li class="reveal"><span class="p-num">3</span><h3>Practice on 2020</h3><p>Use the 2020 season to pick DBSCAN’s settings and to train the random forest.</p></li>
-    <li class="reveal"><span class="p-num">4</span><h3>Test on 2021</h3><p>Each method marks all 234,486 detections from 2021 as real fire or false alarm.</p></li>
-    <li class="reveal"><span class="p-num">5</span><h3>Score</h3><p>Compare both with the labels, and with simply keeping every detection.</p></li>
-  </ol>
-
-  <!-- Method 1: DBSCAN. The demo is drawn by js/dbscan.js -->
-  <div class="dive" id="dbscan">
-    <div class="dive-text">
-      <p class="kicker">Method 1</p>
-      <h3>DBSCAN looks for groups</h3>
-      <p>A real wildfire usually sets off many detections close together. A false alarm is often on its own. DBSCAN <a class="cite" href="#ref-ester">(Ester et al., 1996)</a> keeps detections that form a dense group and drops the rest.</p>
-      <p>The final settings need <b>10 detections</b> within a reach of <b>2&nbsp;km</b>. Time counts as distance too: one day equals 1&nbsp;km, so detections more than two days apart can’t be neighbors.</p>
-      <p>DBSCAN never sees the labels or how hot a detection is. It only uses where and when.</p>
+<!-- ============ TWO SENSORS (js/home/sensors.js) ============ -->
+<section class="pin dark" id="sensors" data-theme="dark" style="--long:330">
+  <div class="pin-in">
+    <canvas class="full" id="sensors-canvas" role="img" aria-label="The Dixie Fire on August 5, 2021, over shaded mountains. MODIS shows wide, soft glows. VIIRS shows many small, sharp ones."></canvas>
+    <div class="shade" aria-hidden="true"></div>
+    <div class="side-words">
+      <div class="step"><h2>Two sensors. One&nbsp;fire.</h2><p>This is what MODIS saw of the Dixie Fire on August 5, 2021. Each glow is one detection, about 1&nbsp;km wide.</p></div>
+      <div class="step"><h2>VIIRS shows more detail.</h2><p>Same fire, same day, but its pixels are only 375&nbsp;m wide. Drag the line to compare.</p></div>
     </div>
-    <figure class="fig" id="db-demo">
-      <div class="plate">
-        <canvas id="db-canvas" role="img" aria-label="Map of made-up detections. Solid orange dots are kept as fire. Hollow gray dots are removed as false alarms."></canvas>
-        <div class="db-key"><span><i class="kept"></i>Kept as fire</span><span><i class="gone"></i>Removed</span></div>
-        <div class="db-controls">
-          <label><span>Reach <b id="db-eps-out">2.0 km</b></span><input type="range" id="db-eps" min="0.5" max="4" step="0.1" value="2"></label>
-          <label><span>Detections needed <b id="db-min-out">10</b></span><input type="range" id="db-min" min="2" max="20" step="1" value="10"></label>
-        </div>
-        <div class="db-foot">
-          <p id="db-read" aria-live="polite"></p>
-          <div class="rf-actions"><button class="btn" id="db-reset">Final settings</button><button class="btn btn-quiet" id="db-new">New map</button></div>
-        </div>
-      </div>
-      <figcaption>A teaching example with made-up detections from a single moment. Move the sliders, or point at a dot to see its reach. With the final settings the small fire is lost, which is also DBSCAN’s main weakness on the real data.</figcaption>
-    </figure>
+    <input class="unseen" type="range" id="sensors-line" min="0" max="100" value="50" aria-label="Move the line between MODIS and VIIRS">
   </div>
+</section>
+<section class="aside dark" data-theme="dark">
+  <p class="rise">This project uses both. In one North American study, the two together caught 54% of small fires. MODIS alone caught 27%, and VIIRS alone caught 44% <a href="#ref-zheng">(Zheng et al., 2026)</a>.</p>
+</section>
 
-  <!-- Method 2: random forest -->
-  <div class="dive">
-    <div class="dive-text">
-      <p class="kicker">Method 2</p>
-      <h3>A random forest lets many decision trees vote</h3>
-      <p>Each tree asks yes/no questions about a detection, then the trees vote <a class="cite" href="#ref-breiman">(Breiman, 2001)</a>. It learns which questions to ask from the labeled 2020 season.</p>
-      <p>It gets <b>seven clues</b> about each detection: brightness, fire power, confidence, day or night, which sensor saw it, and how many MODIS and VIIRS detections are within 2&nbsp;km and 24 hours.</p>
-    </div>
-    <figure class="fig rf" id="rf">
-      <div class="rf-box">
-        <p class="card-title">One detection</p>
-        <dl class="rf-card" id="rf-card" aria-live="polite"></dl>
-        <p class="card-title rf-sub">Five trees, one vote each</p>
-        <div class="rf-trees" id="rf-trees"></div>
-        <div class="rf-tally" aria-hidden="true"><i id="rf-tally"></i><span>3 votes = fire</span></div>
-        <p class="rf-verdict" id="rf-verdict"></p>
-        <div class="rf-actions">
-          <button class="btn" id="rf-run">Let the trees vote</button>
-          <button class="btn btn-quiet" id="rf-new">New detection</button>
-        </div>
+<!-- ============ METHOD 1 (js/home/dbscan.js) ============ -->
+<section class="pin dark" id="methods" data-theme="dark" style="--long:620">
+  <div class="pin-in">
+    <canvas class="full" id="db-canvas" role="img" aria-label="Detections around Yosemite in summer 2021. DBSCAN groups the Tiltill and Lukens fires, and drops scattered false alarms and the small Cold Fire."></canvas>
+    <div class="shade" aria-hidden="true"></div>
+    <div class="side-words">
+      <div class="step"><h2>DBSCAN looks for&nbsp;crowds.</h2><p>Method 1 starts with one detection and draws a circle around it that reaches 2&nbsp;km.</p></div>
+      <div class="step"><h2>It counts what’s&nbsp;inside.</h2><p>Ten or more detections, and it’s the start of a group.</p></div>
+      <div class="step"><h2>Then the group&nbsp;grows.</h2><p>Any member with enough neighbors of its own pulls them in too.</p></div>
+      <div class="step"><h2>Everything else gets&nbsp;dropped.</h2><p>Nine of these 17 were false alarms. The other eight were real, including all of the small Cold Fire.</p></div>
+      <div class="step play"><h2>Now you try.</h2>
+        <label>Reach <output id="db-eps-out">2.0 km</output><input type="range" id="db-eps" min="0.5" max="4" step="0.1" value="2"></label>
+        <label>Detections needed <output id="db-min-out">10</output><input type="range" id="db-min" min="2" max="20" step="1" value="10"></label>
+        <dl class="score" aria-live="polite">
+          <div><dt>False alarms removed</dt><dd id="db-cut"></dd></div>
+          <div><dt>Real detections lost</dt><dd id="db-lost"></dd></div>
+          <div><dt>Fires caught</dt><dd id="db-fires"></dd></div>
+        </dl>
+        <button class="link" id="db-reset">Back to my settings</button>
       </div>
-      <figcaption>A teaching example: five toy trees with made-up rules and a made-up detection. The real forest has 100 trees and learns its questions with scikit-learn <a class="cite" href="#ref-sklearn">(scikit-learn developers, n.d.)</a>.</figcaption>
-    </figure>
+    </div>
   </div>
+</section>
+<section class="aside dark" data-theme="dark">
+  <p class="rise">That map isn’t made up. It shows 546 detections around Yosemite from July 19 to August 17, 2021. Time counts as distance too: one day equals 1&nbsp;km, so detections more than two days apart can’t be neighbors. I picked 2&nbsp;km and 10 using the whole 2020 season, not this one area. DBSCAN never sees which detections are real <a href="#ref-ester">(Ester et al., 1996)</a>.</p>
+</section>
 
-  <!-- Why duplicates happen (3D) -->
-  <div class="dive dive-flip">
-    <div class="dive-text">
-      <p class="kicker">Why the data is messy</p>
-      <h3>Pixels stretch toward the edge of every scan</h3>
-      <p>A sensor sweeps side to side as the satellite moves forward. Straight below, pixels are small. Toward the edge, each MODIS pixel covers far more ground and neighboring rows start to overlap, so one fire is detected again and again. Drag the slider and watch.</p>
-    </div>
-    <figure class="fig" id="scan-viz">
-      <div class="plate">
-        <canvas id="scan-canvas" aria-label="3D illustration of a satellite scanning the ground. MODIS pixels become much larger toward the edge of the scan, while VIIRS pixels grow much less."></canvas>
-        <div class="plate-hud">
-          <div class="seg" role="group" aria-label="Which sensor to show">
-            <button data-show="both" class="on">Both</button><button data-show="modis">MODIS</button><button data-show="viirs">VIIRS</button>
-          </div>
-          <div class="readout"><span>MODIS pixel</span> <b id="scan-size">1.0 × 1.0 km</b> <span><b id="scan-area">1.00×</b> area</span></div>
-        </div>
-        <label class="plate-slider">
-          <span>Below satellite</span>
-          <input type="range" id="scan-slider" min="0" max="1000" value="0" aria-label="Position across the swath, from directly below the satellite to the edge">
-          <span>Edge of swath</span>
-        </label>
+<!-- ============ METHOD 2 (js/home/forest.js) ============ -->
+<section class="pin light" id="forest" data-theme="light" style="--long:430">
+  <div class="pin-in">
+    <div class="side-words">
+      <div class="steps">
+        <div class="step"><h2>A random forest asks&nbsp;questions.</h2><p>Method 2 learns from detections that are already labeled. A tree checks a few clues, then votes.</p></div>
+        <div class="step"><h2>Then it asks 100&nbsp;trees.</h2><p>Each one learned different questions <a href="#ref-breiman">(Breiman, 2001)</a>.</p></div>
+        <div class="step"><h2>The majority&nbsp;wins.</h2><p id="rf-verdict" aria-live="polite"></p><button class="link" id="rf-new">Try another detection</button></div>
       </div>
-      <figcaption>Drag to rotate. Orange = MODIS pixels, blue = VIIRS pixels. The edge MODIS pixel (≈4.8 × 2.0 km, ≈9.67× the area) follows <a class="cite" href="#ref-giglio">Giglio et al. (2016)</a>; VIIRS growth and swath distances are illustrative.</figcaption>
-    </figure>
+      <dl id="rf-card"></dl>
+    </div>
+    <div class="rf-draw"><canvas id="rf-canvas" role="img" aria-label="A detection climbs one decision tree, answering three questions. Then 100 small trees each vote."></canvas></div>
   </div>
+</section>
+<section class="aside light" data-theme="light">
+  <p class="rise">This detection and these trees are made up, to show the idea. The real forest gets the same seven clues and learns its questions from the 2020 season.</p>
 </section>
 
 <!-- ============ RESULTS ============
-     ✏️ When the random forest is final, update its row in the first table, its two columns in the
-     monthly table, and the notes that say "first run". -->
-<section class="block" id="results">
-  <div class="block-head">
-    <p class="kicker">Results</p>
-    <h2>DBSCAN removed 71% of false alarms and kept 99% of real detections.</h2>
-    <p class="lead">That’s on the 2021 season. The random forest isn’t finished, so there’s no winner yet.</p>
+     ✏️ When the random forest is final, update its column here, the monthly table under Questions, and every "first run". -->
+<section class="part white" id="results" data-theme="light">
+  <div class="lead rise">
+    <h2>DBSCAN removed 71% of the false alarms. <span>It kept 99% of the real detections.</span></h2>
+    <p>I chose its settings on the 2020 season, then scored it on all 234,486 detections from 2021.</p>
   </div>
+  <table class="compare rise">
+    <thead><tr><td></td><th scope="col">DBSCAN</th><th scope="col">Random forest<small>First run</small></th><th scope="col">Keep everything<small>No method</small></th></tr></thead>
+    <tbody>
+      <tr><th scope="row">False alarms removed</th><td>70.9%</td><td>61.3%</td><td>0%</td></tr>
+      <tr><th scope="row">Real detections kept<small>Recall</small></th><td>99.38%</td><td>99.31%</td><td>100%</td></tr>
+      <tr><th scope="row">Kept detections that were real<small>Precision</small></th><td>98.75%</td><td>98.34%</td><td>95.85%</td></tr>
+      <tr><th scope="row">Real detections lost</th><td>1,404</td><td>1,552</td><td>0</td></tr>
+    </tbody>
+  </table>
+  <p class="after rise"><b>There’s no winner yet.</b> DBSCAN has been tuned and the random forest hasn’t, so comparing them now wouldn’t be fair.</p>
+</section>
 
-  <div class="card table-card reveal">
-    <p class="card-title">2021 season, all 234,486 detections</p>
-    <div class="table-wrap" tabindex="0" role="region" aria-label="Results table">
-      <table class="score">
-        <thead><tr><th scope="col">Method</th><th scope="col">Precision</th><th scope="col">Recall</th><th scope="col">False alarms removed</th><th scope="col">Real detections lost</th></tr></thead>
-        <tbody>
-          <tr><th scope="row">Keep everything</th><td data-label="Precision">95.85%</td><td data-label="Recall">100%</td><td data-label="False alarms removed">0%</td><td data-label="Real detections lost">0</td></tr>
-          <tr class="lead-row"><th scope="row">DBSCAN</th><td data-label="Precision">98.75%</td><td data-label="Recall">99.38%</td><td data-label="False alarms removed">70.9%</td><td data-label="Real detections lost">1,404</td></tr>
-          <tr><th scope="row">Random forest <span class="tag">First run</span></th><td data-label="Precision">98.34%</td><td data-label="Recall">99.31%</td><td data-label="False alarms removed">61.3%</td><td data-label="Real detections lost">1,552</td></tr>
-        </tbody>
-      </table>
+<!-- ============ THE 137 FIRES (js/home/fires.js) ============ -->
+<section class="pin dark" id="fires" data-theme="dark" style="--long:480">
+  <div class="pin-in">
+    <canvas class="full" id="fires-canvas" role="img" aria-label="The burned shape of each of the 137 mapped 2021 fires. DBSCAN caught all 30 fires of 1,000 acres or more, 24 of 43 between 100 and 999 acres, and 8 of 64 under 100 acres."></canvas>
+    <div class="side-words">
+      <div class="step"><h2>137 real fires.</h2><p>Every 2021 fire on CAL FIRE’s maps that a satellite detected at least once, drawn in the shape it burned.</p></div>
+      <div class="step"><h2>DBSCAN missed&nbsp;<span class="blue">75</span>.</h2><p>It removed every detection those fires had. Here they’re lined up by size, with the small ones enlarged so you can see them.</p></div>
+      <div class="step"><h2>Every big fire made&nbsp;it.</h2><p>The missed ones were all under 1,000 acres. 74 of the 75 had fewer than 10 detections, too few to make a group.</p></div>
     </div>
-    <dl class="terms">
-      <div><dt>Precision</dt><dd>Of everything kept as fire, how much really was.</dd></div>
-      <div><dt>Recall</dt><dd>Of all the real fire detections, how many were kept.</dd></div>
-      <div><dt>Why 95.85% isn’t impressive</dt><dd>Most 2021 detections came from real fires, so keeping everything already scores high. False alarms removed shows the difference better.</dd></div>
-    </dl>
-    <p class="results-note">DBSCAN’s settings were tuned on 2020. The forest’s haven’t been tuned yet, so this isn’t a fair comparison until that’s done.</p>
+    <div class="tip" id="fires-tip" hidden></div>
   </div>
+</section>
 
-  <div class="split">
-    <figure class="fig fig-bars card reveal" aria-labelledby="fig2">
-      <p class="card-title">2021 fires DBSCAN caught, by size</p>
-      <div class="bars bars-size">
-        <div class="bar" style="--v:12.5"><span class="bar-label">Under 100 acres</span><span class="bar-track"><span class="bar-fill both"></span></span><span class="bar-val">8 of 64</span></div>
-        <div class="bar" style="--v:55.8"><span class="bar-label">100 to 999 acres</span><span class="bar-track"><span class="bar-fill both"></span></span><span class="bar-val">24 of 43</span></div>
-        <div class="bar" style="--v:100"><span class="bar-label">1,000 acres or more</span><span class="bar-track"><span class="bar-fill both"></span></span><span class="bar-val">30 of 30</span></div>
+<!-- ============ THE APP ============ -->
+<section class="pin dark" id="app" data-theme="dark" style="--long:400">
+  <div class="pin-in app-in">
+    <div class="app-head"><h2>Every day of the season, on your&nbsp;Mac.</h2></div>
+    <div class="screen" id="screen">
+      <img src="img/app-raw.webp" width="2400" height="1518" alt="The Ember Mac app on August 18, 2021, showing 8,875 raw detections across California.">
+      <img src="img/app-dbscan.webp" width="2400" height="1518" loading="lazy" alt="The same day with DBSCAN on. Blue dots mark the detections it removed.">
+      <img src="img/app-spot.webp" width="2400" height="1518" loading="lazy" alt="The app zoomed in on the Dixie Fire, reading a strong spot near Greenville.">
+    </div>
+    <div class="app-words">
+      <p>August 18, 2021. Every detection from both sensors.</p>
+      <p>Turn on DBSCAN, and blue shows what it removed.</p>
+      <p>Zoom in and click a fire to see how strong it is there.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ QUESTIONS ============ -->
+<section class="part light" id="questions" data-theme="light">
+  <div class="head rise"><h2>Good questions.</h2></div>
+  <div class="faq rise">
+    <details><summary>How do you know which detections were real?</summary><div><p>A detection counts as real if it’s inside a CAL FIRE perimeter, or within one pixel of it (375&nbsp;m for VIIRS, 1&nbsp;km for MODIS), from one day before the fire’s alarm date to one day after it was contained.</p><p>Everything else counts as a false alarm. That includes farm burns, and any real fire CAL FIRE didn’t map.</p></div></details>
+    <details><summary>Is the test fair?</summary><div><p>DBSCAN’s settings were picked using 2020 only. But earlier settings had already been scored on 2021, so it wasn’t completely unseen. Running both methods on a new season would be a stronger test.</p></div></details>
+    <details><summary>Why does keeping everything already score 95.85%?</summary><div><p>Most 2021 detections came from real fires, so a method can do nothing and still get high precision. The share of false alarms removed shows the difference better.</p></div></details>
+    <details><summary>Why is recall 99% if it missed 75 fires?</summary><div><p>Recall counts detections, not fires. The biggest fires make up nearly all the detections, so losing many small fires barely changes it.</p></div></details>
+    <details><summary>How did it do each month?</summary><div>
+      <div class="scroll-x" tabindex="0" role="region" aria-label="Scores by month">
+        <table class="months">
+          <thead>
+            <tr><td></td><th scope="col">Keep everything</th><th scope="colgroup" colspan="2">DBSCAN</th><th scope="colgroup" colspan="2">Random forest, first run</th></tr>
+            <tr><th scope="col">2021</th><th scope="col">Precision</th><th scope="col">Precision</th><th scope="col">Recall</th><th scope="col">Precision</th><th scope="col">Recall</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">June</th><td>65.58</td><td>90.41</td><td>96.51</td><td>85.57</td><td>97.25</td></tr>
+            <tr><th scope="row">July</th><td>95.42</td><td>98.66</td><td>99.45</td><td>98.03</td><td>99.35</td></tr>
+            <tr><th scope="row">August</th><td>98.93</td><td>99.57</td><td>99.66</td><td>99.51</td><td>99.53</td></tr>
+            <tr><th scope="row">September</th><td>97.42</td><td>99.20</td><td>99.16</td><td>98.94</td><td>99.09</td></tr>
+            <tr><th scope="row">October</th><td>77.87</td><td>92.19</td><td>96.78</td><td>90.00</td><td>97.63</td></tr>
+            <tr><th scope="row">November</th><td>1.18</td><td>2.75</td><td>66.67</td><td>2.34</td><td>74.07</td></tr>
+          </tbody>
+        </table>
       </div>
-      <figcaption id="fig2">Counts the 137 CAL FIRE fires with at least one satellite detection. A fire is caught if at least one of its detections was kept.</figcaption>
-    </figure>
-    <div class="split-text">
-      <h3>The catch: small fires</h3>
-      <p>DBSCAN caught every fire of 1,000 acres or more, but missed <b>75 of 137</b> fires overall. Of those 75, <b>74</b> had fewer than 10 detections, so there weren’t enough to form a group.</p>
-      <p>Recall still says 99% because it counts detections, not fires, and nearly all of them come from the big fires.</p>
-    </div>
-  </div>
-
-  <details class="more card">
-    <summary>Month by month</summary>
-    <div class="table-wrap" tabindex="0" role="region" aria-label="Monthly results table">
-      <table class="score">
-        <thead>
-          <tr><td></td><th scope="col">Keep everything</th><th scope="colgroup" colspan="2">DBSCAN</th><th scope="colgroup" colspan="2">Random forest, first run</th></tr>
-          <tr><th scope="col">2021</th><th scope="col">Precision</th><th scope="col">Precision</th><th scope="col">Recall</th><th scope="col">Precision</th><th scope="col">Recall</th></tr>
-        </thead>
-        <tbody>
-          <tr><th scope="row">June</th><td>65.58</td><td>90.41</td><td>96.51</td><td>85.57</td><td>97.25</td></tr>
-          <tr><th scope="row">July</th><td>95.42</td><td>98.66</td><td>99.45</td><td>98.03</td><td>99.35</td></tr>
-          <tr><th scope="row">August</th><td>98.93</td><td>99.57</td><td>99.66</td><td>99.51</td><td>99.53</td></tr>
-          <tr><th scope="row">September</th><td>97.42</td><td>99.20</td><td>99.16</td><td>98.94</td><td>99.09</td></tr>
-          <tr><th scope="row">October</th><td>77.87</td><td>92.19</td><td>96.78</td><td>90.00</td><td>97.63</td></tr>
-          <tr><th scope="row">November</th><td>1.18</td><td>2.75</td><td>66.67</td><td>2.34</td><td>74.07</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <p class="results-note">All scores are percentages. November had only 27 real fire detections out of 2,297, so its scores can swing a lot.</p>
-  </details>
-
-  <details class="more card">
-    <summary>How the labels work, and their limits</summary>
-    <ul class="limits">
-      <li>A detection counts as real if it’s inside a CAL FIRE perimeter, or within one pixel of it (375&nbsp;m for VIIRS, 1&nbsp;km for MODIS), from one day before the fire’s alarm date to one day after containment.</li>
-      <li>Everything else counts as a false alarm. That includes farm burns and any real fire CAL FIRE didn’t map.</li>
-      <li>DBSCAN’s settings were picked using 2020 only, but earlier settings had already been scored on 2021. A season neither method has seen would be a stronger test.</li>
-      <li>These results are for California only.</li>
-    </ul>
-  </details>
-</section>
-
-<!-- ============ ACT 3 · THE DEMO ============ -->
-<section class="block" id="demo">
-  <div class="block-head">
-    <p class="kicker">The demo</p>
-    <h2>Meet <span class="grad">Ember</span>.</h2>
-    <p class="lead">A Mac app that replays California’s 2020 and 2021 fire seasons day by day. Switch between the raw detections and a method’s answer, and see exactly what it removed.</p>
-  </div>
-
-  <figure class="shot reveal">
-    <img src="img/ember-season.jpg" srcset="img/ember-season-1200.jpg 1200w, img/ember-season.jpg 2400w" sizes="(max-width: 1240px) 100vw, 1200px"
-         width="2400" height="1518" loading="lazy" decoding="async"
-         alt="The Ember app showing the whole 2021 season with DBSCAN on. Blue dots across California are the 8,293 detections DBSCAN removed. The left side lists 62 fires, led by Dixie at 963,405 acres. The right side shows 98.75% precision, 99.38% recall and 70.86% of false alarms removed.">
-    <figcaption>The whole 2021 season with DBSCAN on. Blue dots are the detections it removed.</figcaption>
-  </figure>
-
-  <div class="split split-shot">
-    <figure class="shot reveal">
-      <img src="img/ember-dixie.jpg" width="1600" height="1012" loading="lazy" decoding="async"
-           alt="The Ember app zoomed in on the Dixie Fire on August 5, 2021. Heat is drawn from yellow for weak to deep red for extreme. A marker near Greenville reads Strong, 510 megawatts.">
-      <figcaption>The Dixie Fire on August 5, 2021.</figcaption>
-    </figure>
-    <div class="split-text">
-      <h3>Click a fire to see its strength</h3>
-      <p>Zoomed in, detections blend into one heat map, from yellow for weak to deep red for extreme. Click anywhere to read the heat at that spot.</p>
-      <p>The strength levels are the app’s own, not an official fire scale.</p>
-    </div>
-  </div>
-
-  <div class="try-head">
-    <p class="kicker">Explore the raw data</p>
-    <h3>One day of detections, in your browser</h3>
-    <p>These are the worldwide detections from the globe at the top of this page. Pick a region and click any point to inspect it.</p>
-  </div>
-
-  <!-- Interactive preview: real detections from data/fires.bin, drawn by js/appmock.js -->
-  <figure class="app-window reveal" id="app-demo">
-    <div class="app-chrome" aria-hidden="true">
-      <span class="dots"><i></i><i></i><i></i></span>
-      <span class="app-title">Raw detections: <b id="app-region-name">Africa</b></span>
-      <span class="app-chip">NASA FIRMS</span>
-    </div>
-    <div class="app-body">
-      <aside class="app-side">
-        <p class="app-label">Region</p>
-        <div class="app-regions" id="app-regions" role="group" aria-label="Choose a region"></div>
-        <p class="app-label">Sensors</p>
-        <label class="app-toggle"><input type="checkbox" id="app-modis" checked><span class="sw"></span><i class="g modis"></i>MODIS <b id="app-n-modis">–</b></label>
-        <label class="app-toggle"><input type="checkbox" id="app-viirs" checked><span class="sw"></span><i class="g viirs"></i>VIIRS <b id="app-n-viirs">–</b></label>
-        <p class="app-label">Color by</p>
-        <div class="seg seg-app" role="group" aria-label="Color detections by">
-          <button data-color="sensor" class="on">Sensor</button><button data-color="heat">Fire power</button>
-        </div>
-      </aside>
-      <div class="app-map">
-        <canvas id="app-canvas" aria-label="Map of real NASA FIRMS fire detections in the selected region. Click a detection to inspect it."></canvas>
-        <div class="app-hint" id="app-hint">Click any detection to inspect it</div>
-      </div>
-      <aside class="app-inspector" id="app-inspector" aria-live="polite">
-        <p class="app-label">Inspector</p>
-        <div id="app-inspect-body"><p class="app-empty">Nothing selected.<br>Click a point on the map.</p></div>
-      </aside>
-    </div>
-    <figcaption>Real NASA FIRMS detections from one day, with nothing filtered out. This is separate from the California experiment.</figcaption>
-  </figure>
-
-  <div class="live card reveal">
-    <div>
-      <h3>See what’s burning now</h3>
-      <p>The live globe shows every detection worldwide from the last 48 hours. Its wildfire scores come from a different random forest, not the one in this experiment.</p>
-    </div>
-    <a class="btn-ghost" href="app/">Open the live globe <span aria-hidden="true">→</span></a>
-  </div>
-
-  <div class="live card reveal">
-    <div>
-      <h3>Earlier work: one fire record from two sensors</h3>
-      <p>The Space Apps version of Ember merged MODIS and VIIRS into a daily California record for 2024 and 2025, with a fire calendar and a Park Fire case study. It uses a different model and different years, so its numbers don’t match the ones here.</p>
-    </div>
-    <a class="btn-ghost" href="space-apps.html">See the earlier work <span aria-hidden="true">→</span></a>
+      <p>All scores are percentages. November had only 27 real detections out of 2,297, so its scores can swing a lot.</p></div></details>
+    <details><summary>Would this work outside California?</summary><div><p>It hasn’t been tested anywhere else, so there’s no way to know yet.</p></div></details>
   </div>
 </section>
 
-<!-- ============ NASA DATA ============ -->
-<section class="block" id="data">
-  <div class="block-head">
-    <p class="kicker">Open data</p>
-    <h2>NASA’s detections, checked against CAL FIRE’s maps.</h2>
+<!-- ============ NEXT, MORE, WHO ============ -->
+<section class="part light" id="more" data-theme="light">
+  <!-- ✏️ EDIT THIS: change "What's next" to match your real plans -->
+  <div class="trio">
+    <article class="tile rise"><h3>What’s next</h3><p>Tune the random forest on 2020 and compare it with DBSCAN, including the small fires. Then run both on a season neither has seen.</p></article>
+    <a class="tile rise" href="app/"><h3>Live globe</h3><p>Every detection on Earth from the last 48 hours. Its scores come from a different random forest.</p><span class="link">Open the globe</span></a>
+    <a class="tile rise" href="space-apps.html"><h3>Earlier work</h3><p>The NASA Space Apps version: a daily fire record for 2024 and 2025, with a different model.</p><span class="link">See the page</span></a>
   </div>
-  <div class="data-grid data-grid-2">
-    <article class="data-card reveal">
-      <p class="data-tag">Data system</p>
-      <h3>NASA FIRMS</h3>
-      <p>The Fire Information for Resource Management System delivers active fire detections worldwide, typically within hours of a satellite pass.</p>
-      <ul class="data-facts"><li>2020: 273,201 detections</li><li>2021: 234,486 detections</li></ul>
-    </article>
-    <article class="data-card reveal" style="--c: var(--modis)">
-      <p class="data-tag"><i class="g modis"></i>Sensor</p>
-      <h3>MODIS</h3>
-      <p>Aboard Terra and Aqua. Over two decades of fire records.</p>
-      <ul class="data-facts"><li>~1 km pixels</li><li>Confidence 0–100%</li></ul>
-    </article>
-    <article class="data-card reveal" style="--c: var(--viirs)">
-      <p class="data-tag"><i class="g viirs"></i>Sensor</p>
-      <h3>VIIRS</h3>
-      <p>Aboard Suomi NPP, NOAA-20 and NOAA-21. Sharper pixels that catch smaller fires. The experiment uses Suomi NPP; the globe on this page uses NOAA-20.</p>
-      <ul class="data-facts"><li>375 m pixels</li><li>Confidence low / nominal / high</li></ul>
-    </article>
-    <article class="data-card reveal">
-      <p class="data-tag">Answer key</p>
-      <h3>CAL FIRE perimeters</h3>
-      <p>Mapped outlines of California’s fires from the Fire and Resource Assessment Program (FRAP), with the dates each fire started and was contained.</p>
-      <ul class="data-facts"><li>Fire outlines</li><li>Alarm and containment dates</li></ul>
-    </article>
+  <div class="who rise">
+    <h2>Made by Rishab.</h2>
+    <p>A high school student in Shrewsbury, Massachusetts.</p>
   </div>
 </section>
+</main>
 
-<!-- ============ ROADMAP ============ -->
-<section class="block" id="roadmap">
-  <div class="block-head">
-    <p class="kicker">Where it stands</p>
-    <h2>What’s done, and what’s next</h2>
-  </div>
-  <!-- ✏️ EDIT THIS: change these to match your real plans -->
-  <ol class="roadmap">
-    <li class="done reveal"><span class="rm-tag">Done</span><h3>Data and labels</h3><p>Two seasons of detections, each one labeled with CAL FIRE’s maps and dates.</p></li>
-    <li class="done reveal"><span class="rm-tag">Done</span><h3>DBSCAN</h3><p>Tuned on 2020 and tested on 2021.</p></li>
-    <li class="now reveal"><span class="rm-tag">Next</span><h3>Random forest</h3><p>Tune it on 2020, test it on 2021, and compare it with DBSCAN, including the small fires.</p></li>
-    <li class="reveal"><span class="rm-tag">Later</span><h3>A new season</h3><p>Run both methods on a year neither has seen.</p></li>
-  </ol>
-</section>
-
-<!-- ============ TEAM ============ -->
-<section class="block" id="team">
-  <div class="team-card reveal">
-    <div class="avatar" aria-hidden="true">R</div>
-    <div>
-      <p class="kicker">Team</p>
-      <!-- ✏️ EDIT THIS: add teammates, a team name, or a line about yourself -->
-      <h2>Built by Rishab</h2>
-      <p>A high school student in Shrewsbury, Massachusetts, who builds tools to make satellite data easier to understand. Ember began as a NASA Space Apps Challenge project and is now a science fair project.</p>
-    </div>
-  </div>
-
-  <div class="final-cta reveal">
-    <h2>Fewer false alarms. Every big fire still caught.</h2>
-    <div class="cta-row">
-      <a class="btn-cta" href="#results">See the results again</a>
-      <a class="btn-ghost" href="#top">Back to the globe ↑</a>
-    </div>
-  </div>
-</section>
-
-<!-- ============ REFERENCES ============ -->
-<section class="block block-refs" id="references">
-  <details>
-    <summary>References &amp; data credits</summary>
+<footer class="foot">
+  <details id="references"><summary>References</summary>
     <ol class="refs">
       <li id="ref-breiman">Breiman, L. (2001). Random forests. <i>Machine Learning, 45</i>(1), 5–32.</li>
       <li id="ref-briones">Briones-Herrera, C. I., et al. (2020). Near real-time automated early mapping of the perimeter of large forest fires from the aggregation of VIIRS and MODIS active fires in Mexico. <i>Remote Sensing, 12</i>(12), 2061.</li>
@@ -514,16 +251,11 @@
       <li id="ref-sklearn">scikit-learn developers. (n.d.). <i>RandomForestClassifier</i>.</li>
       <li id="ref-zheng">Zheng, Y., et al. (2026). Fire radiative power correction and spatiotemporal fusion based on MYD14 and VNP14IMG. <i>Remote Sensing, 18</i>(10), 1650.</li>
     </ol>
-    <p class="note">Experiment data: NASA FIRMS archive (MODIS Collection 6.1 and Suomi NPP VIIRS) and CAL FIRE FRAP fire perimeters. Globe and browser map: NASA FIRMS 24-hour global files (MODIS Collection 6.1 and NOAA-20 VIIRS). Land outlines: Natural Earth (public domain). 3D graphics made with three.js.</p>
   </details>
-</section>
-
-</main>
-
-<footer class="footer">
-  <p><b>Ember</b> · A science fair project, <span id="year"></span>. Uses public NASA FIRMS and CAL FIRE data. Not an official NASA website and not endorsed by NASA, NOAA, or CAL FIRE.</p>
+  <p>Detections: NASA FIRMS (MODIS Collection 6.1 and VIIRS). Fire perimeters: CAL FIRE FRAP. Earth images: NASA Blue Marble and Black Marble. Aerial photos: USGS The National Map. Elevation: Terrain Tiles on AWS (USGS 3DEP, SRTM, GMTED2010 and ETOPO1).</p>
+  <p>Ember is a science fair project. It isn’t an official NASA site and isn’t endorsed by NASA, NOAA or CAL FIRE.</p>
 </footer>
 
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/home/main.js"></script>
 </body>
 </html>
